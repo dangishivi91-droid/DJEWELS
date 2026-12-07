@@ -2,13 +2,47 @@ import { useState } from "react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 
+const API_URL = "http://127.0.0.1:8000/api/contact/";
+
 function Contact() {
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [dataMessage, setDataMessage] = useState("");
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    setSubmitted(true);
-    event.currentTarget.reset();
+    setError("");
+    setIsLoading(true);
+
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const message = String(formData.get("message") || "").trim();
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name, email, message }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Message bhejwane mein samasya aayi.");
+      }
+
+      setDataMessage(data.message || "Aapka message bhej diya gaya hai.");
+      setSubmitted(true);
+      event.currentTarget.reset();
+    } catch (requestError) {
+      setError(requestError.message || "Backend se connect nahi ho pa raha.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -206,10 +240,14 @@ function Contact() {
             </div>
 
             <div className="contact-form-card">
+              {error && (
+                <p className="contact-form__error" role="alert" style={{ color: "#b91c1c" }}>
+                  {error}
+                </p>
+              )}
               {submitted && (
                 <p className="contact-form__success" role="status">
-                  Thank you for your message. This demo form does not send data
-                  yet; connect it to a backend or form service to receive messages.
+                  {dataMessage || "Aapka message bhej diya gaya hai. Hum jaldi se aap se sampark karenge."}
                 </p>
               )}
 
@@ -226,6 +264,7 @@ function Contact() {
                     autoComplete="name"
                     placeholder="Your name"
                     required
+                    disabled={isLoading}
                   />
                 </div>
 
@@ -241,6 +280,7 @@ function Contact() {
                     autoComplete="email"
                     placeholder="you@example.com"
                     required
+                    disabled={isLoading}
                   />
                 </div>
 
@@ -254,17 +294,23 @@ function Contact() {
                     name="message"
                     placeholder="How can we help?"
                     required
+                    disabled={isLoading}
                   />
                 </div>
 
-                <button className="contact-form__submit" type="submit">
-                  Send message
+                <button
+                  className="contact-form__submit"
+                  type="submit"
+                  disabled={isLoading}
+                >
+                  {isLoading ? "Sending..." : "Send message"}
                 </button>
               </form>
-              <p className="contact-form__note">
-                Your form needs a backend or form service before it can deliver
-                messages to you.
-              </p>
+              {!submitted && (
+                <p className="contact-form__note">
+                  Your form sends a message to the backend when you click Send.
+                </p>
+              )}
             </div>
           </section>
         </main>
