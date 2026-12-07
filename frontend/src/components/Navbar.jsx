@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { api } from "../api";
 
 const navigationLinks = [
   { label: "Home", to: "/home" },
@@ -14,7 +15,12 @@ function Navbar() {
   const [searchText, setSearchText] = useState("");
   const navigate = useNavigate();
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await api.logout();
+    } catch (e) {
+      // Ignore logout errors - still clear local state
+    }
     localStorage.removeItem("isLoggedIn");
     localStorage.removeItem("authToken");
     setMenuOpen(false);

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-
-const API_URL = "http://127.0.0.1:8000/api/contact/";
+import { api } from "../api";
 
 function Contact() {
   const [submitted, setSubmitted] = useState(false);
@@ -21,19 +20,7 @@ function Contact() {
     const message = String(formData.get("message") || "").trim();
 
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ name, email, message }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.error || "Message bhejwane mein samasya aayi.");
-      }
+      const data = await api.contact({ name, email, message });
 
       setDataMessage(data.message || "Aapka message bhej diya gaya hai.");
       setSubmitted(true);

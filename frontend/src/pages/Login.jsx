@@ -1,55 +1,40 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API_URL = "http://127.0.0.1:8000/api";
+import { api } from "../api";
 
 function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  function switchMode(newMode) {
+    setMode(newMode);
     setError("");
+    setConfirmPassword("");
+  }
 
-    const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") || "").trim().toLowerCase();
-    const password = String(formData.get("password") || "");
-    const confirmPassword = String(formData.get("confirmPassword") || "");
-    const name = String(formData.get("name") || "").trim();
-
-    if (mode === "signup" && password !== confirmPassword) {
-      setError("Passwords match nahi karte.");
-      return;
-    }
-
-    const endpoint = mode === "signup" ? "signup" : "login";
-    const payload = mode === "signup"
-      ? { name, email, password }
-      : { email, password };
-
+  async function submitAuth(authMode, credentials = {}) {
+    setError("");
     setIsLoading(true);
 
+    const cleanEmail = credentials.email.trim().toLowerCase();
+    const authPassword = credentials.password;
+
+    const payload =
+      authMode === "signup"
+        ? { name: credentials.name.trim(), email: cleanEmail, password: authPassword }
+        : { email: cleanEmail, password: authPassword };
+
     try {
-      const response = await fetch(`${API_URL}/${endpoint}/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        const passwordErrors = Array.isArray(data.password)
-          ? data.password.join(" ")
-          : "";
-        throw new Error(
-          data.error || passwordErrors || "Request complete nahi hui. Backend check karo."
-        );
-      }
+      const data =
+        authMode === "signup"
+          ? await api.signup(payload)
+          : await api.login(payload);
 
       if (!data.token) {
         throw new Error("Backend se login token nahi mila.");
@@ -66,6 +51,26 @@ function Login() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (mode === "signup" && password !== confirmPassword) {
+      setError("Passwords match nahi karte.");
+      return;
+    }
+
+    submitAuth(mode, { name, email, password });
+  }
+
+  function handleAutoLogin() {
+    if (!email.trim() || !password) {
+      setError("Auto Login ke liye email aur password bharo.");
+      return;
+    }
+
+    submitAuth("login", { email, password });
   }
 
   return (
@@ -88,6 +93,9 @@ function Login() {
         .auth-submit{min-height:47px;margin-top:3px;border:0;border-radius:9px;background:#1d4ed8;color:#fff;cursor:pointer;font:inherit;font-weight:700}
         .auth-submit:hover:not(:disabled){background:#1e40af}
         .auth-submit:disabled{cursor:wait;opacity:.7}
+        .auth-auto{width:100%;min-height:43px;border:1px solid #2563eb;border-radius:9px;background:#fff;color:#1d4ed8;cursor:pointer;font:inherit;font-weight:700}
+        .auth-auto:hover:not(:disabled){background:#eff6ff}
+        .auth-auto:disabled{cursor:wait;opacity:.7}
         .auth-note{margin:17px 0 0;color:#64748b;font-size:.8rem;line-height:1.5;text-align:center}
         @media(max-width:480px){.auth-card{padding:27px 21px}}
       `}</style>
@@ -95,9 +103,11 @@ function Login() {
       <main className="auth-page">
         <section className="auth-card" aria-labelledby="auth-title">
           <a className="auth-brand" href="/">MyWebsite</a>
+
           <h1 className="auth-title" id="auth-title">
             {mode === "login" ? "Welcome back" : "Create your account"}
           </h1>
+
           <p className="auth-subtitle">
             {mode === "login" ? "Login to continue." : "Sign up to get started."}
           </p>
@@ -108,16 +118,17 @@ function Login() {
               type="button"
               role="tab"
               aria-selected={mode === "login"}
-              onClick={() => { setMode("login"); setError(""); }}
+              onClick={() => switchMode("login")}
             >
               Login
             </button>
+
             <button
               className={`auth-tab${mode === "signup" ? " active" : ""}`}
               type="button"
               role="tab"
               aria-selected={mode === "signup"}
-              onClick={() => { setMode("signup"); setError(""); }}
+              onClick={() => switchMode("signup")}
             >
               Sign up
             </button>
@@ -127,28 +138,91 @@ function Login() {
             {mode === "signup" && (
               <div className="auth-field">
                 <label className="auth-label" htmlFor="auth-name">Name</label>
-                <input className="auth-input" id="auth-name" name="name" type="text" autoComplete="name" placeholder="Your name" required />
+                <input
+                  className="auth-input"
+                  id="auth-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Your name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                />
               </div>
             )}
+
             <div className="auth-field">
               <label className="auth-label" htmlFor="auth-email">Email address</label>
-              <input className="auth-input" id="auth-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+              <input
+                className="auth-input"
+                id="auth-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
             </div>
+
             <div className="auth-field">
               <label className="auth-label" htmlFor="auth-password">Password</label>
-              <input className="auth-input" id="auth-password" name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Enter password" required />
+              <input
+                className="auth-input"
+                id="auth-password"
+                name="password"
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                placeholder="Enter password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
             </div>
+
             {mode === "signup" && (
               <div className="auth-field">
-                <label className="auth-label" htmlFor="auth-confirm-password">Confirm password</label>
-                <input className="auth-input" id="auth-confirm-password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Re-enter password" required />
+                <label className="auth-label" htmlFor="auth-confirm-password">
+                  Confirm password
+                </label>
+                <input
+                  className="auth-input"
+                  id="auth-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                />
               </div>
             )}
+
             {error && <p className="auth-error" role="alert">{error}</p>}
+
             <button className="auth-submit" type="submit" disabled={isLoading}>
-              {isLoading ? "Please wait..." : mode === "login" ? "Login" : "Create account"}
+              {isLoading
+                ? "Please wait..."
+                : mode === "login"
+                  ? "Login"
+                  : "Create account"}
             </button>
+
+            {mode === "login" && (
+              <button
+                className="auth-auto"
+                type="button"
+                onClick={handleAutoLogin}
+                disabled={isLoading}
+              >
+                Auto Login
+              </button>
+            )}
           </form>
+
           <p className="auth-note">
             Your login and signup details are checked by the Django backend.
           </p>
